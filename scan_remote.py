@@ -26,8 +26,13 @@ import qr
 import straighten
 
 PORT = int(os.environ.get("SCANREMOTE_PORT", 8790))
-HERE = Path(__file__).resolve().parent
-DATA = HERE / "data"                                  # settings, window profile, log (kept out of AppData)
+VERSION = "1.0.0"
+FROZEN = getattr(sys, "frozen", False)                # installed program (built with PyInstaller), not the script
+HERE = Path(getattr(sys, "_MEIPASS", "") or Path(__file__).resolve().parent)   # page, icons, wia_scan.ps1
+if FROZEN:                                            # installed: the program folder is not for writing
+    DATA = Path(os.environ.get("LOCALAPPDATA") or Path.home()) / "Spiders Tech" / "Scan Remote"
+else:
+    DATA = HERE / "data"                              # settings, window profile, log (kept next to the script)
 CONFIG = DATA / "config.json"
 DPIS = (100, 150, 200, 300, 400, 600, 1200)          # what the Brother DCP-J100 accepts
 MODES = {"color": 1, "gray": 2, "bw": 4}
@@ -76,7 +81,7 @@ def load_config():
 def save_config(**changes):
     config = load_config()
     config.update(changes)
-    DATA.mkdir(exist_ok=True)
+    DATA.mkdir(parents=True, exist_ok=True)
     CONFIG.write_text(json.dumps(config, indent=2), encoding="utf-8")
 
 
@@ -95,7 +100,7 @@ def note(kind, text):
     state["log"].insert(0, entry)
     del state["log"][40:]
     try:
-        DATA.mkdir(exist_ok=True)
+        DATA.mkdir(parents=True, exist_ok=True)
         with open(DATA / "scanremote.log", "a", encoding="utf-8") as log:
             log.write(f"{dt.date.today()} {entry['time']} {kind} {text}\n")
     except OSError:
@@ -449,13 +454,13 @@ def window():
     if not browser:
         os.startfile(address)                         # neither found: the default browser, and keep serving
         threading.Event().wait()
-    DATA.mkdir(exist_ok=True)
+    DATA.mkdir(parents=True, exist_ok=True)
     subprocess.Popen([browser, "--app=" + address, "--user-data-dir=" + str(DATA / "chrome-window"), "--no-first-run",
                       "--no-default-browser-check", "--window-size=1200,840"]).wait()
 
 
 if __name__ == "__main__":
-    as_window = "--window" in sys.argv
+    as_window = (FROZEN or "--window" in sys.argv) and "--server" not in sys.argv   # installed: always a window
     if as_window and already_running():               # a second click on the shortcut: just another window
         window()
         sys.exit(0)

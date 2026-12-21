@@ -39,3 +39,7 @@ The installed program keeps its settings in `%LOCALAPPDATA%\Spiders Tech\Scan Re
 - Scans are named `Scan 2026-12-21 1`, `Scan 2026-12-21 2`, ... and saved in `Pictures\Scans` unless you choose another folder.
 - Settings and the log are kept in `data/`.
 - Tested with a Brother DCP-J100.
+
+## Licence
+
+MIT, see [LICENSE](LICENSE). Copyright (c) 2026 Spiders Tech.

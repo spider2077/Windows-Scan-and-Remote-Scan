@@ -1,0 +1,4 @@
+Pillow
+# optional, for Straighten and Auto crop:
+opencv-python
+numpy

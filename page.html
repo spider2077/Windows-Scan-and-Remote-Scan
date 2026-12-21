@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#202020">
+<link rel="icon" href="/favicon.ico">
+<title>Scan</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body { margin: 0; background: #1c1c1c; color: #fff; font: 15px/1.35 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; display: flex; }
+  button, select { font: inherit; color: inherit; }
+  a { color: #4cc2ff; }
+
+  /* left panel, as in Windows Scan */
+  #panel { width: 404px; flex: none; background: #202020; display: flex; flex-direction: column; padding: 0 16px; height: 100vh; }
+  #top { display: flex; align-items: center; justify-content: space-between; height: 40px; color: #aaa; font-size: 12px; margin: 0 -4px; }
+  h1 { font-weight: 300; font-size: 34px; margin: 52px 0 28px 18px; }
+  #options { flex: 1; overflow-y: auto; margin: 0 -4px; padding: 0 4px; }
+  .card { background: #2b2b2b; border-radius: 4px; padding: 13px 18px 12px; margin-bottom: 10px; position: relative; }
+  .card .label { color: #cfcfcf; font-size: 14px; }
+  .card .value { font-size: 19px; margin-top: 3px; word-break: break-word; }
+  .card select { appearance: none; -webkit-appearance: none; background: transparent; border: 0; outline: 0; width: 100%; font-size: 19px; padding: 3px 30px 0 0; margin: 0; cursor: pointer; }
+  .card select option { background: #2b2b2b; color: #fff; font-size: 16px; }
+  .card.pick::after { content: ""; position: absolute; right: 22px; bottom: 21px; width: 8px; height: 8px; border-right: 2px solid #4cc2ff; border-bottom: 2px solid #4cc2ff; transform: rotate(45deg); pointer-events: none; }
+  .card .small { font-size: 14px; margin-top: 3px; }
+  .links { margin-top: 8px; display: flex; gap: 18px; flex-wrap: wrap; }
+  .link { background: none; border: 0; padding: 0; color: #4cc2ff; cursor: pointer; font-size: 14px; }
+  .link:hover { text-decoration: underline; }
+  #more { margin: 14px 0 16px 20px; font-size: 15px; }
+  #extra { display: none; }
+  label.check { display: flex; align-items: center; gap: 10px; margin-top: 10px; font-size: 14px; }
+  input[type=checkbox] { width: 20px; height: 20px; accent-color: #4cc2ff; }
+
+  #status { margin: 8px 0 0; padding: 10px 14px; border-radius: 4px; background: #2b2b2b; font-size: 14px; min-height: 40px; }
+  #status.error { background: #442726; color: #ffd4d1; }
+  #status.ok { background: #1f3a27; color: #d4f7de; }
+  #status.work { background: #433519; color: #ffe9b0; }
+  #pdfbar { display: none; gap: 8px; margin-top: 8px; }
+  #pdfbar button { flex: 1; padding: 9px; border-radius: 4px; border: 1px solid #454545; background: #333; cursor: pointer; }
+  #pdfbar #finish { background: #4cc2ff; border-color: #4cc2ff; color: #000; font-weight: 600; }
+
+  #actions { display: flex; justify-content: flex-end; gap: 34px; padding: 14px 14px 12px 0; }
+  .round { background: none; border: 0; padding: 0; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 12px; width: 64px; }
+  .round span.ring { width: 40px; height: 40px; border: 2px solid #fff; border-radius: 50%; display: flex; align-items: center; justify-content: center; }
+  .round:hover span.ring { background: #3a3a3a; }
+  .round:disabled { opacity: .4; cursor: default; }
+  .round svg { width: 22px; height: 22px; fill: none; stroke: #fff; stroke-width: 1.6; }
+  .icon { background: none; border: 0; cursor: pointer; padding: 8px 10px; border-radius: 4px; display: flex; align-items: center; gap: 7px; font-size: 13px; color: #ddd; }
+  .icon:hover { background: #333; }
+  .icon svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.6; }
+
+  /* right side: picture, recent scans, messages */
+  #view { flex: 1; min-width: 0; display: flex; flex-direction: column; height: 100vh; }
+  #stage { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; padding: 18px; position: relative; overflow: hidden; }
+  #shot.canCrop { cursor: crosshair; touch-action: none; user-select: none; -webkit-user-drag: none; }
+  #crop { display: none; position: absolute; border: 2px solid #4cc2ff; box-shadow: 0 0 0 4000px #0009; cursor: move; touch-action: none; }
+  #crop i { position: absolute; width: 22px; height: 22px; margin: -11px; background: #4cc2ff; border: 2px solid #fff; border-radius: 50%; touch-action: none; }
+  #crop i[data-c=nw] { left: 0; top: 0; cursor: nwse-resize; } #crop i[data-c=ne] { left: 100%; top: 0; cursor: nesw-resize; }
+  #crop i[data-c=sw] { left: 0; top: 100%; cursor: nesw-resize; } #crop i[data-c=se] { left: 100%; top: 100%; cursor: nwse-resize; }
+  #tools { display: none; align-items: center; justify-content: center; gap: 6px; padding: 8px 10px 0; flex-wrap: wrap; }
+  #tools button { background: #2b2b2b; border: 1px solid #3d3d3d; border-radius: 4px; padding: 6px 10px; cursor: pointer; display: flex; align-items: center; gap: 6px; font-size: 13px; }
+  #tools button:hover { background: #383838; }
+  #tools svg { width: 17px; height: 17px; fill: none; stroke: #fff; stroke-width: 1.7; }
+  #tools .sep { width: 1px; height: 22px; background: #3d3d3d; margin: 0 6px; }
+  #tiltText { min-width: 58px; text-align: center; font-size: 13px; color: #cfcfcf; }
+  #area { display: none; margin-top: 8px; font-size: 14px; color: #cfcfcf; align-items: center; justify-content: space-between; padding: 0 4px; }
+  #shot { max-width: 100%; max-height: 100%; display: none; box-shadow: 0 2px 18px #000a; background: #fff; }
+  #empty { color: #666; font-size: 14px; }
+  #tabs { display: flex; gap: 4px; padding: 0 14px; border-top: 1px solid #2c2c2c; }
+  #tabs button { background: none; border: 0; padding: 9px 12px 8px; color: #aaa; cursor: pointer; border-bottom: 2px solid transparent; font-size: 13px; }
+  #tabs button.on { color: #fff; border-bottom-color: #4cc2ff; }
+  #drawer { height: 142px; overflow-x: auto; overflow-y: hidden; padding: 8px 14px 12px; }
+  #drawer.log { overflow-y: auto; }
+  #files { display: flex; gap: 10px; }
+  #files a { flex: none; width: 96px; color: #ddd; text-decoration: none; font-size: 11px; text-align: center; }
+  #files img, #files .pdf { width: 96px; height: 84px; object-fit: cover; border-radius: 3px; background: #111; display: block; margin-bottom: 4px; }
+  #files .pdf { display: flex; align-items: center; justify-content: center; color: #ff9d94; font-weight: 700; font-size: 15px; }
+  #files a div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #log { display: none; font-size: 13px; }
+  #log div { padding: 3px 0; }
+  #log small { color: #888; margin-right: 6px; }
+  #log .error { color: #ff9d94; }
+  .none { color: #666; font-size: 13px; }
+
+  /* QR window */
+  #veil { display: none; position: fixed; inset: 0; background: #000a; align-items: center; justify-content: center; z-index: 5; }
+  #remote { background: #2b2b2b; border-radius: 8px; padding: 24px 28px 20px; width: 360px; max-width: 92vw; text-align: center; box-shadow: 0 10px 40px #000; }
+  #remote h2 { font-weight: 600; font-size: 20px; margin: 0 0 6px; }
+  #remote p { color: #cfcfcf; font-size: 14px; margin: 6px 0; }
+  #qr svg { width: 240px; height: 240px; border-radius: 6px; margin: 10px 0 6px; }
+  #qrurl { font-size: 17px; user-select: all; margin: 4px 0 8px; }
+  #others { font-size: 13px; }
+  #others button { margin: 0 6px; }
+  #remote .close { margin-top: 14px; padding: 8px 34px; border-radius: 4px; border: 1px solid #454545; background: #333; cursor: pointer; }
+
+  /* phone: one column */
+  @media (max-width: 820px) {
+    html, body { height: auto; }
+    body { display: block; }
+    #panel { width: auto; height: auto; padding: 0 12px; }
+    #top .title { visibility: hidden; }
+    h1 { margin: 6px 0 16px 6px; font-size: 30px; }
+    #options { overflow: visible; }
+    #actions { justify-content: center; gap: 60px; padding: 18px 0 16px; }
+    .round { width: 84px; font-size: 14px; }
+    .round span.ring { width: 62px; height: 62px; }
+    .round svg { width: 32px; height: 32px; }
+    #view { height: auto; }
+    #stage { padding: 12px; min-height: 0; }
+    #empty { display: none; }
+    #drawer, #drawer.log { height: auto; overflow: visible; }
+    #files { flex-wrap: wrap; }
+  }
+</style>
+</head>
+<body>
+<section id="panel">
+  <div id="top"><span class="title">Scan</span>
+    <button class="icon" id="remoteBtn" title="Use your phone as a remote" style="display:none">
+      <svg viewBox="0 0 24 24"><rect x="7" y="2.5" width="10" height="19" rx="2"/><path d="M11 18.5h2"/></svg>Remote</button></div>
+  <h1>Scan</h1>
+  <div id="options">
+    <div class="card" id="scannerCard" title="Check the scanner again" style="cursor:pointer"><div class="label">Scanner</div><div class="value" id="scanner">Checking…</div></div>
+    <div class="card pick"><div class="label">File type</div><select id="format"></select>
+      <label class="check" id="multiRow" style="display:none"><input type="checkbox" id="multi"> Several pages in one PDF</label></div>
+    <div id="extra">
+      <div class="card pick"><div class="label">Colour mode</div><select id="mode"></select></div>
+      <div class="card pick"><div class="label">Resolution (DPI)</div><select id="dpi"></select></div>
+      <div class="card pick" id="levelCard"><div class="label">Straighten</div><select id="level"></select></div>
+      <div class="card pick" id="fitCard"><div class="label">Auto crop</div><select id="fit"></select></div>
+      <div class="card pick"><div class="label">Rotate</div><select id="turn"></select></div>
+      <div class="card"><div class="label">Save file to</div><div class="value small" id="folder"></div>
+        <div class="links" id="folderLinks" style="display:none"><button class="link" id="pick">Change…</button><button class="link" id="open">Open folder</button><button class="link" id="reset">Use the default</button></div></div>
+    </div>
+    <button class="link" id="more">Show more</button>
+  </div>
+  <div id="status">Ready.</div>
+  <div id="area"><span id="areaText"></span><button class="link" id="clearArea">Reset</button></div>
+  <div id="pdfbar"><button id="discard">Discard pages</button><button id="finish">Save PDF</button></div>
+  <div id="actions">
+    <button class="round" id="preview"><span class="ring"><svg viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z" stroke-dasharray="2 2"/><path d="M14 3v4h4"/></svg></span>Preview</button>
+    <button class="round" id="scan"><span class="ring"><svg viewBox="0 0 24 24"><path d="M5 6l14 7"/><rect x="3.5" y="13" width="17" height="5" rx="1"/><path d="M15 15.5h3"/></svg></span>Scan</button>
+  </div>
+</section>
+<section id="view">
+  <div id="tools">
+    <button id="rotL" title="Rotate left"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.6-5.9"/><path d="M4 4v5h5"/></svg>Rotate</button>
+    <button id="rotR" title="Rotate right"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20 4v5h-5"/></svg>Rotate</button>
+    <span class="sep"></span>
+    <button id="tiltL" title="Turn a little to the left">↺</button><span id="tiltText">0.0°</span><button id="tiltR" title="Turn a little to the right">↻</button>
+    <button id="tiltAuto" title="Find the tilt automatically">Straighten</button>
+    <button id="fitAuto" title="Put the box around the paper">Auto crop</button>
+    <span class="sep"></span>
+    <button id="resetAll" title="No straightening, no rotation, whole glass">Reset</button>
+  </div>
+  <div id="stage"><img id="shot" alt="Scan" draggable="false"><div id="crop"><i data-c="nw"></i><i data-c="ne"></i><i data-c="sw"></i><i data-c="se"></i></div><div id="empty">Your scan or preview appears here.</div></div>
+  <div id="tabs"><button id="tabFiles" class="on">Recent scans</button><button id="tabLog">Messages</button></div>
+  <div id="drawer"><div id="files"></div><div id="log"></div></div>
+</section>
+<div id="veil"><div id="remote">
+  <h2>Use your phone as a remote</h2>
+  <p>Connect the phone to the same Wi‑Fi as this PC, then scan this code with its camera.</p>
+  <div id="qr"></div>
+  <div id="qrurl"></div>
+  <div id="others"></div>
+  <p>Keep this Scan window open while you use the phone.</p>
+  <button class="close" id="closeRemote">Close</button>
+</div></div>
+<script>
+const choices = {
+  format: [["jpg", "JPEG"], ["png", "PNG"], ["pdf", "PDF"]],
+  mode: [["color", "Colour"], ["gray", "Greyscale"], ["bw", "Black and white"]],
+  dpi: [100, 150, 200, 300, 400, 600, 1200].map(v => [v, String(v)]),
+  level: [["off", "Off"], ["auto", "Automatic"]],
+  fit: [["off", "Off"], ["auto", "Automatic"]],
+  turn: [[0, "None"], [1, "90° right"], [2, "180°"], [3, "90° left"]],
+};
+const picked = Object.assign({ format: "jpg", mode: "color", dpi: 200, multi: false, more: false, level: "off", fit: "off", turn: 0 }, JSON.parse(localStorage.getItem("scan") || "{}"));
+const $ = id => document.getElementById(id);
+let working = false, local = false;
+let crop = null;            // {x, y, w, h} as parts of the straightened glass, before the quarter turns
+let tilt = null;            // degrees chosen on a preview (null: none yet); picked.turn: quarter turns to the right
+let stamp = 0;              // which preview scan is on screen
+let onPreview = false;      // the picture on screen is a whole-glass preview
+
+function draw() {
+  for (const key in choices) {
+    const select = $(key);
+    if (!select.options.length) {
+      for (const [value, text] of choices[key]) select.add(new Option(text, value));
+      select.onchange = () => { picked[key] = key === "dpi" || key === "turn" ? Number(select.value) : select.value; draw(); if (key === "turn") redraw(); };
+    }
+    select.value = picked[key];
+  }
+  $("multiRow").style.display = picked.format === "pdf" ? "flex" : "none";
+  $("multi").checked = picked.multi;
+  $("extra").style.display = picked.more ? "block" : "none";
+  $("more").textContent = picked.more ? "Show less" : "Show more";
+  localStorage.setItem("scan", JSON.stringify(picked));
+}
+$("multi").onchange = e => { picked.multi = e.target.checked; draw(); };
+$("more").onclick = () => { picked.more = !picked.more; draw(); };
+
+function status(kind, text) { $("status").className = kind; $("status").textContent = text; }
+function turnedText(r) { return (r.turned ? " (straightened by " + Math.abs(r.turned) + "°)" : "") + (r.cropped ? " (cropped to the paper)" : ""); }
+function lock(on) { working = on; for (const id of ["scan", "preview", "finish", "discard"]) $(id).disabled = on; }
+function show(src, preview) {
+  onPreview = !!preview;
+  $("shot").src = src; $("shot").style.display = "block"; $("empty").style.display = "none";
+  $("shot").classList.toggle("canCrop", onPreview);
+  $("tools").style.display = onPreview ? "flex" : "none";
+  place();
+}
+function redraw() {                                  // the preview as it will be saved: straightened, then rotated
+  if (onPreview) show("/preview.jpg?tilt=" + (tilt || 0) + "&q=" + picked.turn + "&t=" + stamp, true);
+  else place();
+}
+
+// ---- straighten, rotate and scan area: all on the preview, all together ----
+// The crop box is kept in the straightened, not yet rotated picture; these two turn it to and from what is on screen.
+function toView(r, q) { return q === 1 ? { x: 1 - r.y - r.h, y: r.x, w: r.h, h: r.w } : q === 2 ? { x: 1 - r.x - r.w, y: 1 - r.y - r.h, w: r.w, h: r.h } : q === 3 ? { x: r.y, y: 1 - r.x - r.w, w: r.h, h: r.w } : r; }
+function fromView(r, q) { return q === 1 ? { x: r.y, y: 1 - r.x - r.w, w: r.h, h: r.w } : q === 2 ? { x: 1 - r.x - r.w, y: 1 - r.y - r.h, w: r.w, h: r.h } : q === 3 ? { x: 1 - r.y - r.h, y: r.x, w: r.h, h: r.w } : r; }
+function place() {                                   // draw the box over the picture
+  const box = $("crop"), img = $("shot");
+  if (!crop || !onPreview || !img.complete || !img.naturalWidth) { box.style.display = "none"; }
+  else {
+    const v = toView(crop, picked.turn), r = img.getBoundingClientRect(), s = $("stage").getBoundingClientRect();
+    box.style.display = "block";
+    box.style.left = (r.left - s.left + v.x * r.width) + "px"; box.style.top = (r.top - s.top + v.y * r.height) + "px";
+    box.style.width = (v.w * r.width) + "px"; box.style.height = (v.h * r.height) + "px";
+  }
+  $("tiltText").textContent = (tilt ? (tilt > 0 ? "↺ " : "↻ ") + Math.abs(tilt).toFixed(1) : "0.0") + "°";
+  const parts = [];
+  if (crop) parts.push("Area " + (crop.w * 21.6).toFixed(1) + " × " + (crop.h * 29.7).toFixed(1) + " cm");
+  if (tilt) parts.push("straightened " + Math.abs(tilt).toFixed(1) + "°");
+  if (picked.turn) parts.push("rotated " + choices.turn[picked.turn][1]);
+  $("area").style.display = parts.length ? "flex" : "none";
+  $("areaText").textContent = parts.join(" · ");
+}
+$("shot").onload = place;
+window.addEventListener("resize", place);
+function resetAll() { crop = null; tilt = tilt === null ? null : 0; picked.turn = 0; draw(); redraw(); }
+$("clearArea").onclick = resetAll;
+$("resetAll").onclick = resetAll;
+function nudge(by) { tilt = Math.max(-20, Math.min(20, Math.round(((tilt || 0) + by) * 10) / 10)); redraw(); }
+$("tiltL").onclick = () => nudge(0.5);
+$("tiltR").onclick = () => nudge(-0.5);
+function spin(by) { picked.turn = (picked.turn + by + 4) % 4; draw(); redraw(); }
+$("rotL").onclick = () => spin(-1);
+$("rotR").onclick = () => spin(1);
+async function findTilt(quiet) {
+  try {
+    const r = await call("/api/tilt");
+    if (!r.ok) { status("error", r.message); return; }
+    tilt = r.tilt;
+    if (r.found) status("ok", "Straightened by " + Math.abs(r.tilt).toFixed(1) + "°. Adjust with ↺ ↻ if needed.");
+    else if (!quiet) status("", "It already looks straight, or there are no clear lines to go by.");
+    redraw();
+  } catch (error) { status("error", "Could not reach the PC: " + error.message); }
+}
+$("tiltAuto").onclick = () => findTilt(false);
+async function findBox(quiet) {                      // the box around the paper, in the straightened picture
+  try {
+    const r = await call("/api/autocrop?tilt=" + (tilt || 0));
+    if (!r.ok) { status("error", r.message); return; }
+    if (r.crop) { crop = r.crop; if (!quiet) status("ok", "Box put around the paper. Drag its corners to adjust."); }
+    else if (!quiet) status("", "No clear paper edge found, or it fills the glass.");
+    place();
+  } catch (error) { status("error", "Could not reach the PC: " + error.message); }
+}
+$("fitAuto").onclick = () => findBox(false);
+const clamp = v => Math.min(1, Math.max(0, v));
+function point(e) { const r = $("shot").getBoundingClientRect(); return { x: clamp((e.clientX - r.left) / r.width), y: clamp((e.clientY - r.top) / r.height) }; }
+function drag(e, kind) {
+  if (!onPreview || working) return;
+  e.preventDefault(); e.stopPropagation();
+  const q = picked.turn, start = point(e), before = crop, was = crop ? toView(crop, q) : null;
+  let anchor = start;                                // the corner that stays put
+  if (kind && kind !== "move") anchor = { x: kind.includes("w") ? was.x + was.w : was.x, y: kind.includes("n") ? was.y + was.h : was.y };
+  const move = ev => {
+    const p = point(ev);
+    const v = kind === "move" ? { x: Math.min(1 - was.w, Math.max(0, was.x + p.x - start.x)), y: Math.min(1 - was.h, Math.max(0, was.y + p.y - start.y)), w: was.w, h: was.h }
+                              : { x: Math.min(anchor.x, p.x), y: Math.min(anchor.y, p.y), w: Math.abs(p.x - anchor.x), h: Math.abs(p.y - anchor.y) };
+    crop = fromView(v, q);
+    place();
+  };
+  const up = () => {
+    window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up); window.removeEventListener("pointercancel", up);
+    if (crop && (crop.w < 0.03 || crop.h < 0.03)) crop = kind ? before : null;   // a tap, not a drag
+    place();
+  };
+  window.addEventListener("pointermove", move); window.addEventListener("pointerup", up); window.addEventListener("pointercancel", up);
+}
+$("shot").addEventListener("pointerdown", e => drag(e, null));
+$("crop").addEventListener("pointerdown", e => drag(e, e.target.dataset.c || "move"));
+
+async function call(path, body) {
+  const response = await fetch(path, body === undefined ? {} : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  return response.json();
+}
+
+async function run(preview) {
+  lock(true);
+  const started = Date.now();
+  const tick = setInterval(() => status("work", (preview ? "Preview" : "Scanning") + "… " + Math.round((Date.now() - started) / 1000) + " s"), 500);
+  try {
+    const r = await call("/api/scan", { dpi: picked.dpi, mode: picked.mode, format: picked.format, multi: picked.format === "pdf" && picked.multi, preview, crop: preview ? null : crop, tilt: preview ? null : tilt, quarter: preview ? 0 : picked.turn, straighten: picked.level === "auto" && tilt === null, autocrop: picked.fit === "auto" && tilt === null });
+    clearInterval(tick);
+    if (!r.ok) status("error", r.message);
+    else if (r.preview) {
+      status("ok", "Preview (not saved). Straighten or rotate it above, and drag on it to scan only a part.");
+      stamp = Date.now(); tilt = 0; onPreview = true;
+      crop = null;
+      if (picked.level === "auto") await findTilt(true); else redraw();
+      if (picked.fit === "auto") await findBox(true);
+    }
+    else if (r.pages) status("ok", "Page " + r.pages + " added" + turnedText(r) + ". Put the next page on the glass and choose Scan, or Save PDF.");
+    else { status("ok", "Saved " + r.file + turnedText(r)); if (!r.file.endsWith(".pdf")) show("/file/" + encodeURIComponent(r.file) + "?thumb=big&t=" + Date.now()); }
+  } catch (error) {
+    clearInterval(tick);
+    status("error", "Could not reach the PC: " + error.message);
+  }
+  lock(false);
+  refresh();
+}
+$("scan").onclick = () => run(false);
+$("preview").onclick = () => run(true);
+$("finish").onclick = async () => { lock(true); const r = await call("/api/pdf/finish", {}); status(r.ok ? "ok" : "error", r.ok ? "Saved " + r.file : r.message); lock(false); refresh(); };
+$("discard").onclick = async () => { if (!confirm("Discard the unsaved PDF pages?")) return; await call("/api/pdf/discard", {}); status("", "Pages discarded."); refresh(); };
+
+async function folder(action) {
+  if (action === "pick") status("work", "Choose a folder in the window that opened…");
+  const r = await call("/api/folder/" + action, {});
+  if (!r.ok) status("error", r.message);
+  else if (action !== "open") status(r.changed ? "ok" : "", r.changed ? "Scans are now saved in " + r.folder : "Ready.");
+  refresh();
+}
+$("pick").onclick = () => folder("pick");
+$("reset").onclick = () => folder("reset");
+$("open").onclick = () => folder("open");
+
+for (const [tab, pane] of [["tabFiles", "files"], ["tabLog", "log"]]) {
+  $(tab).onclick = () => {
+    for (const [t, p] of [["tabFiles", "files"], ["tabLog", "log"]]) { $(t).className = t === tab ? "on" : ""; $(p).style.display = p === pane ? (p === "files" ? "flex" : "block") : "none"; }
+    $("drawer").className = pane;
+  };
+}
+
+async function refresh() {
+  try {
+    const s = await call("/api/state");
+    local = s.local;
+    $("levelCard").style.display = s.straighten ? "" : "none";
+    $("fitCard").style.display = s.straighten ? "" : "none"; $("fitAuto").style.display = $("tiltAuto").style.display = s.straighten ? "" : "none";
+    $("remoteBtn").style.display = local ? "flex" : "none";
+    $("folderLinks").style.display = local ? "flex" : "none";
+    $("pdfbar").style.display = s.pages ? "flex" : "none";
+    $("finish").textContent = "Save PDF (" + s.pages + (s.pages === 1 ? " page)" : " pages)");
+    $("folder").textContent = s.folder;
+    const files = s.files.map(f => {
+      const a = document.createElement("a");
+      a.href = "/file/" + encodeURIComponent(f.name);
+      a.target = "_blank";
+      a.title = f.name + " · " + f.time + " · " + (f.size / 1048576).toFixed(1) + " MB";
+      const pdf = f.name.toLowerCase().endsWith(".pdf");
+      const icon = document.createElement(pdf ? "div" : "img");
+      if (pdf) { icon.className = "pdf"; icon.textContent = "PDF"; }
+      else { icon.loading = "lazy"; icon.src = a.href + "?thumb=1"; a.onclick = e => { e.preventDefault(); show(a.href + "?thumb=big"); }; }
+      const name = document.createElement("div");
+      name.textContent = f.time;
+      a.append(icon, name);
+      return a;
+    });
+    $("files").replaceChildren(...(files.length ? files : [Object.assign(document.createElement("div"), { className: "none", textContent: "No scans in this folder yet." })]));
+    $("log").replaceChildren(...s.log.map(l => {
+      const d = document.createElement("div");
+      d.className = l.kind;
+      const t = document.createElement("small");
+      t.textContent = l.time;
+      d.append(t, l.text);
+      return d;
+    }));
+    if (!working && s.job) status("work", s.job + "… (started from another device)");
+    else if (!working && $("status").className === "work") status("", "Ready.");
+  } catch (error) { if (!working) status("error", "Could not reach the PC. Is Scan still open there?"); }
+}
+
+async function check() {
+  $("scanner").textContent = "Checking…";
+  try {
+    const r = await call("/api/check");
+    $("scanner").textContent = r.ok ? (r.name || "Busy") : r.message;
+    $("scanner").style.color = r.ok ? "" : "#ff9d94";
+    $("scanner").style.fontSize = r.ok ? "" : "15px";
+  } catch (error) { $("scanner").textContent = "PC not reachable"; $("scanner").style.color = "#ff9d94"; }
+  refresh();
+}
+$("scannerCard").onclick = check;
+
+async function remote(url) {
+  const r = await call("/api/remote" + (url ? "?url=" + encodeURIComponent(url) : ""));
+  $("veil").style.display = "flex";
+  if (!r.ok) { $("qr").textContent = ""; $("qrurl").textContent = r.message; $("others").textContent = ""; return; }
+  $("qr").innerHTML = r.svg;
+  $("qrurl").textContent = r.url;
+  const rest = r.all.filter(u => u !== r.url);
+  $("others").replaceChildren(...(rest.length ? [document.createTextNode("Not connecting? Try: ")] : []), ...rest.map(u => {
+    const b = document.createElement("button");
+    b.className = "link";
+    b.textContent = u.replace("http://", "");
+    b.onclick = () => remote(u);
+    return b;
+  }));
+}
+$("remoteBtn").onclick = () => remote();
+$("closeRemote").onclick = () => { $("veil").style.display = "none"; };
+$("veil").onclick = e => { if (e.target === $("veil")) $("veil").style.display = "none"; };
+
+draw(); check(); setInterval(refresh, 4000);
+</script>
+</body>
+</html>

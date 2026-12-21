@@ -24,6 +24,14 @@ directly (through WIA), so it does not need the Windows Scan app.
 - `Start ScanRemote.bat` runs only the server with a console; open `http://127.0.0.1:8790/` yourself.
 - Another port: set the environment variable `SCANREMOTE_PORT`.
 
+## Installer
+
+`python installer/build.py` (needs PyInstaller) builds `dist/ScanRemoteSetup-<version>.exe`: one setup file with
+Python and all libraries inside. It installs for the current user without administrator rights, adds Start menu and
+desktop shortcuts and an entry under Installed apps. Uninstall from there, or with `ScanRemote.exe --uninstall`.
+`ScanRemoteSetup.exe --silent [--dir=PATH] [--no-desktop]` installs without a window.
+The installed program keeps its settings in `%LOCALAPPDATA%\Spiders Tech\Scan Remote`.
+
 ## Good to know
 
 - The page is served to the whole local network without a password, so use it on a network you trust.

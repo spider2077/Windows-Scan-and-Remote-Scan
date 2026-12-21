@@ -22,15 +22,16 @@ from urllib.parse import parse_qs, unquote, urlparse
 from PIL import Image
 
 import geometry
+import product
 import qr
 import straighten
 
 PORT = int(os.environ.get("SCANREMOTE_PORT", 8790))
-VERSION = "1.0.0"
+VERSION = product.VERSION
 FROZEN = getattr(sys, "frozen", False)                # installed program (built with PyInstaller), not the script
 HERE = Path(getattr(sys, "_MEIPASS", "") or Path(__file__).resolve().parent)   # page, icons, wia_scan.ps1
 if FROZEN:                                            # installed: the program folder is not for writing
-    DATA = Path(os.environ.get("LOCALAPPDATA") or Path.home()) / "Spiders Tech" / "Scan Remote"
+    DATA = product.data_folder()
 else:
     DATA = HERE / "data"                              # settings, window profile, log (kept next to the script)
 CONFIG = DATA / "config.json"
@@ -460,6 +461,8 @@ def window():
 
 
 if __name__ == "__main__":
+    if "--uninstall" in sys.argv:
+        sys.exit(product.uninstall("--silent" in sys.argv))
     as_window = (FROZEN or "--window" in sys.argv) and "--server" not in sys.argv   # installed: always a window
     if as_window and already_running():               # a second click on the shortcut: just another window
         window()
